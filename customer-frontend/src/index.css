@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    background-color: #FFF7EA;
+    color: #49342F;
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Cormorant Garamond', Georgia, serif;
+  }
+}
+
+.scallop-badge {
+  background: radial-gradient(circle at 50% 50%, #FDE8B4 0%, #F9DF9F 100%);
+  box-shadow: 0 10px 24px -8px rgba(73, 52, 47, 0.16);
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #FFF7EA;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #EAD9C2;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #E97F98;
+}
