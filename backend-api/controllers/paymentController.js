@@ -8,7 +8,15 @@ import { getEffectiveSettings } from '../services/settingsService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const LOCAL_QR_PATH = path.resolve(__dirname, '../assets/payment/upi-qr.jpg');
+
+function resolveQrAssetPath() {
+  const candidates = [
+    path.resolve(__dirname, '../assets/payment/upi-qr.jpg'),
+    path.resolve(process.cwd(), 'assets/payment/upi-qr.jpg'),
+    path.resolve(process.cwd(), 'backend-api/assets/payment/upi-qr.jpg'),
+  ];
+  return candidates.find((candidate) => fs.existsSync(candidate)) || null;
+}
 
 export async function getPaymentConfig(req, res, next) {
   try {
@@ -27,14 +35,17 @@ export async function getPaymentConfig(req, res, next) {
 
 export function servePaymentQrImage(req, res, next) {
   try {
-    if (!fs.existsSync(LOCAL_QR_PATH)) {
+    const qrPath = resolveQrAssetPath();
+    if (!qrPath) {
       throw new AppError(
         'UPI QR code image has not been configured yet. Upload one in Admin Settings or place it in backend-api/assets/payment/upi-qr.jpg.',
         404
       );
     }
+    const imageBuffer = fs.readFileSync(qrPath);
     res.setHeader('Cache-Control', 'no-store');
-    res.sendFile(LOCAL_QR_PATH);
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.send(imageBuffer);
   } catch (error) {
     next(error);
   }

@@ -4,6 +4,7 @@ import { GoogleOAuthProvider } from '@react-oauth/google';
 import { Toaster } from 'react-hot-toast';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { IS_API_CONFIGURED } from './services/api';
 
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -16,6 +17,38 @@ import CheckoutPage from './pages/CheckoutPage';
 import PaymentPage from './pages/PaymentPage';
 import ProfilePage from './pages/ProfilePage';
 import OrdersPage from './pages/OrdersPage';
+
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected application error.' };
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="min-h-screen bg-cream text-cocoa flex items-center justify-center p-6">
+          <div className="max-w-md w-full rounded-3xl bg-white border border-beige p-8 text-center shadow-card space-y-4">
+            <h1 className="font-serif text-3xl font-bold text-cocoa">Something went wrong</h1>
+            <p className="text-sm text-cocoa/75">{this.state.message}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="px-6 py-2.5 rounded-full bg-rose text-white text-sm font-semibold shadow-rose"
+            >
+              Reload Storefront
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 function ProtectedCustomerRoute({ children }) {
   const { isAuthenticated, loading } = useAuth();
@@ -39,6 +72,12 @@ function ProtectedCustomerRoute({ children }) {
 function AppShell() {
   return (
     <div className="min-h-screen flex flex-col bg-cream text-cocoa">
+      {!IS_API_CONFIGURED && (
+        <div className="bg-amber-50 border-b border-amber-200 px-4 py-2.5 text-center text-xs text-amber-900">
+          Backend API URL is not configured for this build. Set{' '}
+          <code className="font-mono font-semibold">VITE_API_URL</code> in Vercel and redeploy.
+        </div>
+      )}
       <Navbar />
       <main className="flex-1">
         <Routes>
@@ -100,10 +139,11 @@ function AppShell() {
 }
 
 export default function App() {
-  const googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || 'unconfigured';
+  const rawClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  const isGoogleConfigured = Boolean(rawClientId) && !rawClientId.startsWith('your_');
 
-  return (
-    <GoogleOAuthProvider clientId={googleClientId}>
+  const appTree = (
+    <AppErrorBoundary>
       <BrowserRouter>
         <AuthProvider>
           <CartProvider>
@@ -111,6 +151,12 @@ export default function App() {
           </CartProvider>
         </AuthProvider>
       </BrowserRouter>
-    </GoogleOAuthProvider>
+    </AppErrorBoundary>
+  );
+
+  return isGoogleConfigured ? (
+    <GoogleOAuthProvider clientId={rawClientId}>{appTree}</GoogleOAuthProvider>
+  ) : (
+    appTree
   );
 }

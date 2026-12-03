@@ -1,11 +1,11 @@
 import 'dotenv/config';
-import { createApp } from './app.js';
+import app from './app.js';
 import { connectDatabase } from './config/db.js';
 import { configureCloudinary } from './config/cloudinary.js';
 
 const PORT = process.env.PORT || 5000;
 
-async function startServer() {
+async function startLocalServer() {
   try {
     await connectDatabase();
     const cloudinaryReady = configureCloudinary();
@@ -15,7 +15,6 @@ async function startServer() {
       );
     }
 
-    const app = createApp();
     app.listen(PORT, () => {
       console.log(`NS Craft Blooms Backend API running on http://localhost:${PORT}`);
     });
@@ -25,4 +24,9 @@ async function startServer() {
   }
 }
 
-startServer();
+// Vercel invokes the default-exported Express app directly as a serverless handler
+if (process.env.VERCEL !== '1') {
+  startLocalServer();
+}
+
+export default app;

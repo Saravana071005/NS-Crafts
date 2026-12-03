@@ -82,8 +82,28 @@ npm test
 
 ---
 
-## Independent Deployment Guide
+## Independent Vercel Deployment Guide
 
-1. **Backend API (`backend-api/`)**: Deploy to Render, Railway, or Fly.io with all variables from `backend-api/.env.example`. Set `CUSTOMER_FRONTEND_URL` and `ADMIN_DASHBOARD_URL` to your deployed frontend domains.
-2. **Customer Storefront (`customer-frontend/`)**: Deploy to Vercel or Netlify (`npm run build`, output `dist/`, `vercel.json` SPA rewrites included). Set `VITE_API_BASE_URL` to your deployed backend URL + `/api`.
-3. **Admin Dashboard (`admin-dashboard/`)**: Deploy independently to Vercel or Netlify (`npm run build`, output `dist/`, `vercel.json` SPA rewrites included). Set `VITE_API_BASE_URL` to your deployed backend URL + `/api`.
+Deploy the repository as **three separate Vercel projects** pointing to `Saravana071005/NS-Crafts`:
+
+1. **Backend API (`Root Directory: backend-api`)**:
+   - Framework Preset: Express (default-exported Express app in `backend-api/app.js` and `backend-api/server.js`)
+   - Required Vercel Environment Variables:
+     - `NODE_ENV=production`
+     - `MONGODB_URI`
+     - `CUSTOMER_JWT_SECRET`, `ADMIN_JWT_SECRET`
+     - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+     - `GOOGLE_CLIENT_ID`
+     - `CUSTOMER_FRONTEND_URL` (your deployed Customer Storefront URL)
+     - `ADMIN_DASHBOARD_URL` (your deployed Admin Dashboard URL)
+     - `PAYMENT_PAYEE_NAME`, `PAYMENT_UPI_ID`
+     - `OTP_PROVIDER` + corresponding SMS provider credentials (`TWILIO_*`, `MSG91_*`, or `FAST2SMS_API_KEY`)
+2. **Customer Storefront (`Root Directory: customer-frontend`)**:
+   - Framework Preset: Vite (`npm run build`, output `dist/`, `vercel.json` included)
+   - Required Vercel Environment Variables:
+     - `VITE_API_URL=https://<your-backend-vercel-domain>` (or `VITE_API_BASE_URL=https://<your-backend-vercel-domain>/api`)
+     - `VITE_GOOGLE_CLIENT_ID=<your-google-oauth-web-client-id>`
+3. **Admin Dashboard (`Root Directory: admin-dashboard`)**:
+   - Framework Preset: Vite (`npm run build`, output `dist/`, `vercel.json` included)
+   - Required Vercel Environment Variables:
+     - `VITE_API_URL=https://<your-backend-vercel-domain>` (or `VITE_API_BASE_URL=https://<your-backend-vercel-domain>/api`)

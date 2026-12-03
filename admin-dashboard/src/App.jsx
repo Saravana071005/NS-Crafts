@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { AdminAuthProvider, useAdminAuth } from './context/AdminAuthContext';
+import { IS_API_CONFIGURED } from './services/adminApi';
 
 import AdminLayout from './components/AdminLayout';
 import AdminLoginPage from './pages/AdminLoginPage';
@@ -36,6 +37,12 @@ export default function App() {
   return (
     <BrowserRouter>
       <AdminAuthProvider>
+        {!IS_API_CONFIGURED && (
+          <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-center text-xs text-amber-900">
+            Backend API URL is not configured. Set{' '}
+            <code className="font-mono font-semibold">VITE_API_URL</code> in Vercel and redeploy.
+          </div>
+        )}
         <Routes>
           <Route path="/login" element={<AdminLoginPage />} />
           <Route

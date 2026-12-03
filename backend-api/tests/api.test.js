@@ -5,7 +5,7 @@ import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 
-import { createApp } from '../app.js';
+import defaultApp, { createApp } from '../app.js';
 import Admin from '../models/Admin.js';
 import Category from '../models/Category.js';
 
@@ -331,5 +331,37 @@ describe('NS Craft Blooms E-Commerce Backend End-to-End Flow', () => {
 
     assert.equal(delRes.status, 200);
     assert.ok(deletedCloudinaryIds.includes('ns-craft-blooms/test-1'));
+  });
+
+  it('9. Default export app, database health check, and production CORS normalization work cleanly', async () => {
+    assert.equal(typeof defaultApp, 'function');
+
+    const healthRes = await request(defaultApp).get('/api/health');
+    assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.body.status, 'ok');
+    assert.equal(healthRes.body.database.connected, true);
+
+    process.env.CUSTOMER_FRONTEND_URL = 'https://ns-craft-store.vercel.app/';
+    const corsApp = createApp();
+
+    const allowedRes = await request(corsApp)
+      .get('/api/products')
+      .set('Origin', 'https://ns-craft-store.vercel.app');
+    assert.equal(allowedRes.status, 200);
+    assert.equal(
+      allowedRes.headers['access-control-allow-origin'],
+      'https://ns-craft-store.vercel.app'
+    );
+
+    const preflightRes = await request(corsApp)
+      .options('/api/products')
+      .set('Origin', 'https://ns-craft-store.vercel.app')
+      .set('Access-Control-Request-Method', 'POST');
+    assert.ok([200, 204].includes(preflightRes.status));
+
+    const blockedRes = await request(corsApp)
+      .get('/api/products')
+      .set('Origin', 'https://unauthorized.example.com');
+    assert.equal(blockedRes.status, 403);
   });
 });
