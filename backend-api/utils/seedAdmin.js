@@ -1,9 +1,8 @@
 import 'dotenv/config';
-import bcrypt from 'bcryptjs';
 import mongoose from 'mongoose';
 import { connectDatabase } from '../config/db.js';
-import Admin from '../models/Admin.js';
 import Category from '../models/Category.js';
+import { ensureInitialAdminExists } from '../services/adminBootstrapService.js';
 
 const DEFAULT_CATEGORIES = [
   {
@@ -31,29 +30,20 @@ const DEFAULT_CATEGORIES = [
 async function seed() {
   await connectDatabase();
 
-  const email = (process.env.ADMIN_SEED_EMAIL || '').toLowerCase().trim();
-  const password = process.env.ADMIN_SEED_PASSWORD || '';
-  const name = process.env.ADMIN_SEED_NAME || 'NS Craft Admin';
+  const email = (process.env.ADMIN_EMAIL || process.env.ADMIN_SEED_EMAIL || '').toLowerCase().trim();
+  const password = process.env.ADMIN_PASSWORD || process.env.ADMIN_SEED_PASSWORD || '';
 
   if (!email || !password) {
     throw new Error(
-      'Set ADMIN_SEED_EMAIL and ADMIN_SEED_PASSWORD in backend-api/.env before seeding.'
+      'Set ADMIN_EMAIL and ADMIN_PASSWORD (or ADMIN_SEED_EMAIL / ADMIN_SEED_PASSWORD) in backend-api/.env before seeding.'
     );
   }
 
-  const existingAdmin = await Admin.findOne({ email });
-  if (!existingAdmin) {
-    const passwordHash = await bcrypt.hash(password, 12);
-    await Admin.create({
-      name,
-      email,
-      passwordHash,
-      role: 'super_admin',
-      isActive: true,
-    });
-    console.log(`Seeded super_admin account: ${email}`);
+  const adminResult = await ensureInitialAdminExists();
+  if (adminResult.initialized) {
+    console.log(`Seeded super_admin account: ${adminResult.email}`);
   } else {
-    console.log(`Admin already exists: ${email}`);
+    console.log(`Admin already exists (skipped duplicate creation).`);
   }
 
   const categoryCount = await Category.countDocuments();

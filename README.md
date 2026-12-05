@@ -94,6 +94,7 @@ Deploy the repository as **three separate Vercel projects** pointing to `Saravan
      - `CUSTOMER_JWT_SECRET`, `ADMIN_JWT_SECRET`
      - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
      - `GOOGLE_CLIENT_ID`
+     - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (used to securely bootstrap the initial `super_admin` in MongoDB with bcrypt hashing if none exists yet)
      - `CUSTOMER_FRONTEND_URL` (your deployed Customer Storefront URL)
      - `ADMIN_DASHBOARD_URL` (your deployed Admin Dashboard URL)
      - `PAYMENT_PAYEE_NAME`, `PAYMENT_UPI_ID`

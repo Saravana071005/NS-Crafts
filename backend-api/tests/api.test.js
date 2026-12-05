@@ -8,6 +8,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import defaultApp, { createApp } from '../app.js';
 import Admin from '../models/Admin.js';
 import Category from '../models/Category.js';
+import { ensureInitialAdminExists } from '../services/adminBootstrapService.js';
 
 let mongoServer;
 let app;
@@ -389,5 +390,64 @@ describe('NS Craft Blooms E-Commerce Backend End-to-End Flow', () => {
       .get('/api/products')
       .set('Origin', 'https://ns-crafts-admin-dashboard-attacker.vercel.app');
     assert.equal(otherOwnerRes.status, 403);
+  });
+
+  it('10. Secure ADMIN_EMAIL / ADMIN_PASSWORD bootstrap hashes password, prevents duplicates, and handles invalid/inactive cases', async () => {
+    await Admin.deleteMany({});
+
+    process.env.ADMIN_EMAIL = 'owner@nscraftblooms.com';
+    process.env.ADMIN_PASSWORD = 'OwnerSuperSecretPassword123!';
+
+    // Unknown email triggers bootstrap first, then rejects unknown email cleanly
+    const unknownRes = await request(app).post('/api/admin/auth/login').send({
+      email: 'stranger@nscraftblooms.com',
+      password: 'OwnerSuperSecretPassword123!',
+    });
+    assert.equal(unknownRes.status, 401);
+    assert.equal(unknownRes.body.message, 'Invalid administrator credentials.');
+
+    // Verify password stored in MongoDB is bcrypt-hashed (never plaintext) and only 1 admin exists
+    const seededAdmin = await Admin.findOne({ email: 'owner@nscraftblooms.com' }).select('+passwordHash');
+    assert.ok(seededAdmin);
+    assert.notEqual(seededAdmin.passwordHash, 'OwnerSuperSecretPassword123!');
+    assert.ok(seededAdmin.passwordHash.startsWith('$2'));
+    assert.equal(seededAdmin.isActive, true);
+    assert.equal(seededAdmin.role, 'super_admin');
+
+    // Concurrent calls do not create duplicate admin accounts
+    await Promise.all([ensureInitialAdminExists(), ensureInitialAdminExists()]);
+    assert.equal(await Admin.countDocuments(), 1);
+
+    // Incorrect password fails cleanly
+    const badPassRes = await request(app).post('/api/admin/auth/login').send({
+      email: 'owner@nscraftblooms.com',
+      password: 'WrongPassword!',
+    });
+    assert.equal(badPassRes.status, 401);
+    assert.equal(badPassRes.body.message, 'Invalid administrator credentials.');
+
+    // Correct credentials authenticate, issue JWT + cookie, and unlock Admin Dashboard
+    const loginRes = await request(app).post('/api/admin/auth/login').send({
+      email: 'OWNER@nscraftblooms.com',
+      password: 'OwnerSuperSecretPassword123!',
+    });
+    assert.equal(loginRes.status, 200);
+    assert.ok(loginRes.body.token);
+    assert.equal(loginRes.body.admin.email, 'owner@nscraftblooms.com');
+    assert.equal(loginRes.body.admin.role, 'super_admin');
+
+    const dashRes = await request(app)
+      .get('/api/admin/dashboard')
+      .set('Authorization', `Bearer ${loginRes.body.token}`);
+    assert.equal(dashRes.status, 200);
+    assert.ok(dashRes.body.stats);
+
+    // Inactive admin is rejected
+    await Admin.updateOne({ _id: seededAdmin._id }, { $set: { isActive: false } });
+    const inactiveRes = await request(app).post('/api/admin/auth/login').send({
+      email: 'owner@nscraftblooms.com',
+      password: 'OwnerSuperSecretPassword123!',
+    });
+    assert.equal(inactiveRes.status, 401);
   });
 });

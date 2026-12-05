@@ -2,12 +2,14 @@ import 'dotenv/config';
 import app from './app.js';
 import { connectDatabase } from './config/db.js';
 import { configureCloudinary } from './config/cloudinary.js';
+import { ensureInitialAdminExists } from './services/adminBootstrapService.js';
 
 const PORT = process.env.PORT || 5000;
 
 async function startLocalServer() {
   try {
     await connectDatabase();
+    await ensureInitialAdminExists();
     const cloudinaryReady = configureCloudinary();
     if (!cloudinaryReady) {
       console.warn(

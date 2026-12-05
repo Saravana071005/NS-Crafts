@@ -13,6 +13,7 @@ import {
 } from '../middleware/auth.js';
 import { deleteCloudinaryImages, uploadBufferToCloudinary } from '../config/cloudinary.js';
 import { getEffectiveSettings } from '../services/settingsService.js';
+import { ensureInitialAdminExists } from '../services/adminBootstrapService.js';
 
 function sanitizeAdmin(admin) {
   return {
@@ -30,6 +31,9 @@ export async function adminLogin(req, res, next) {
     if (!email || !password) {
       throw new AppError('Email and password are required.', 400);
     }
+
+    // Lazily initialize first admin from ADMIN_EMAIL / ADMIN_PASSWORD if admins collection is empty
+    await ensureInitialAdminExists();
 
     const admin = await Admin.findOne({ email: String(email).toLowerCase().trim() }).select(
       '+passwordHash'
