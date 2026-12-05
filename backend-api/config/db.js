@@ -31,7 +31,7 @@ export async function connectDatabase(uriOverride) {
     mongoose.set('strictQuery', true);
     globalCache.promise = mongoose
       .connect(mongoUri, {
-        serverSelectionTimeoutMS: 10000,
+        serverSelectionTimeoutMS: 5000,
         maxPoolSize: 10,
       })
       .then((mongooseInstance) => mongooseInstance.connection)

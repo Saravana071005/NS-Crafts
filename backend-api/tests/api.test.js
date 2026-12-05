@@ -363,5 +363,31 @@ describe('NS Craft Blooms E-Commerce Backend End-to-End Flow', () => {
       .get('/api/products')
       .set('Origin', 'https://unauthorized.example.com');
     assert.equal(blockedRes.status, 403);
+
+    // Scoped Vercel team/branch aliases for configured project are allowed; other owners stay blocked
+    process.env.ADMIN_DASHBOARD_URL = 'https://ns-crafts-admin-dashboard.vercel.app';
+    process.env.VERCEL_GIT_REPO_OWNER = 'Saravana071005';
+    const aliasCorsApp = createApp();
+
+    const teamAliasRes = await request(aliasCorsApp)
+      .options('/api/admin/auth/login')
+      .set('Origin', 'https://ns-crafts-admin-dashboard-saravana071005.vercel.app')
+      .set('Access-Control-Request-Method', 'POST');
+    assert.ok([200, 204].includes(teamAliasRes.status));
+    assert.equal(
+      teamAliasRes.headers['access-control-allow-origin'],
+      'https://ns-crafts-admin-dashboard-saravana071005.vercel.app'
+    );
+
+    const gitAliasRes = await request(aliasCorsApp)
+      .options('/api/admin/auth/login')
+      .set('Origin', 'https://ns-crafts-admin-dashboard-git-main-saravana071005.vercel.app')
+      .set('Access-Control-Request-Method', 'POST');
+    assert.ok([200, 204].includes(gitAliasRes.status));
+
+    const otherOwnerRes = await request(aliasCorsApp)
+      .get('/api/products')
+      .set('Origin', 'https://ns-crafts-admin-dashboard-attacker.vercel.app');
+    assert.equal(otherOwnerRes.status, 403);
   });
 });

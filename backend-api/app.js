@@ -23,7 +23,27 @@ function normalizeOrigin(origin) {
     .replace(/\/+$/, '');
 }
 
-function getAllowedOrigins() {
+function escapeRegex(str) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function resolveVercelOwnerSlug() {
+  const explicitOwner = (
+    process.env.ALLOWED_VERCEL_OWNER ||
+    process.env.VERCEL_GIT_REPO_OWNER ||
+    ''
+  )
+    .trim()
+    .toLowerCase();
+  if (explicitOwner) return explicitOwner;
+
+  // Vercel sets VERCEL_URL like "<project>-<hash>-<teamSlug>.vercel.app"
+  const vercelUrl = (process.env.VERCEL_URL || '').trim().toLowerCase();
+  const match = vercelUrl.match(/^[a-z0-9-]+-[a-z0-9]+-([a-z0-9-]+)\.vercel\.app$/);
+  return match ? match[1] : '';
+}
+
+function getAllowedOriginMatchers() {
   const configured = [
     process.env.CUSTOMER_FRONTEND_URL,
     process.env.FRONTEND_URL,
@@ -38,7 +58,32 @@ function getAllowedOrigins() {
     configured.push('http://localhost:5173', 'http://localhost:5174');
   }
 
-  return Array.from(new Set(configured));
+  const exact = new Set(configured);
+  const patterns = [];
+  const ownerSlug = resolveVercelOwnerSlug();
+
+  if (ownerSlug) {
+    const escapedOwner = escapeRegex(ownerSlug);
+    for (const url of exact) {
+      const m = url.match(/^https:\/\/([a-z0-9-]+)\.vercel\.app$/i);
+      if (m) {
+        const escapedProject = escapeRegex(m[1].toLowerCase());
+        patterns.push(
+          new RegExp(`^https://${escapedProject}-${escapedOwner}\\.vercel\\.app$`, 'i'),
+          new RegExp(`^https://${escapedProject}-[a-z0-9-]+-${escapedOwner}\\.vercel\\.app$`, 'i')
+        );
+      }
+    }
+  }
+
+  return { exact, patterns };
+}
+
+function isOriginAllowed(origin) {
+  const normalizedIncoming = normalizeOrigin(origin);
+  const { exact, patterns } = getAllowedOriginMatchers();
+  if (exact.has(normalizedIncoming)) return true;
+  return patterns.some((rx) => rx.test(normalizedIncoming));
 }
 
 export function createApp() {
@@ -52,9 +97,7 @@ export function createApp() {
       if (!origin) {
         return callback(null, true);
       }
-      const allowedOrigins = getAllowedOrigins();
-      const normalizedIncoming = normalizeOrigin(origin);
-      if (allowedOrigins.includes(normalizedIncoming)) {
+      if (isOriginAllowed(origin)) {
         return callback(null, true);
       }
       const err = new Error(`Origin ${origin} is not permitted by CORS`);
