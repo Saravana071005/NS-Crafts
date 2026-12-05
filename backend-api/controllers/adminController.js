@@ -32,19 +32,32 @@ export async function adminLogin(req, res, next) {
       throw new AppError('Email and password are required.', 400);
     }
 
-    // Lazily initialize first admin from ADMIN_EMAIL / ADMIN_PASSWORD if admins collection is empty
-    await ensureInitialAdminExists();
+    // Lazily initialize or synchronize administrator credentials from ADMIN_EMAIL / ADMIN_PASSWORD
+    const bootstrapResult = await ensureInitialAdminExists();
 
     const admin = await Admin.findOne({ email: String(email).toLowerCase().trim() }).select(
       '+passwordHash'
     );
 
-    if (!admin || !admin.isActive) {
+    if (!admin) {
+      console.warn(
+        `[AdminAuth] Login rejected (reason=not_found, bootstrapReason=${bootstrapResult?.reason || (bootstrapResult?.initialized ? 'initialized' : 'unknown')}).`
+      );
+      throw new AppError('Invalid administrator credentials.', 401);
+    }
+
+    if (!admin.isActive) {
+      console.warn(
+        `[AdminAuth] Login rejected (reason=inactive, bootstrapReason=${bootstrapResult?.reason || (bootstrapResult?.initialized ? 'initialized' : 'unknown')}).`
+      );
       throw new AppError('Invalid administrator credentials.', 401);
     }
 
     const isMatch = await admin.comparePassword(password);
     if (!isMatch) {
+      console.warn(
+        `[AdminAuth] Login rejected (reason=password_mismatch, bootstrapReason=${bootstrapResult?.reason || (bootstrapResult?.initialized ? 'initialized' : 'unknown')}).`
+      );
       throw new AppError('Invalid administrator credentials.', 401);
     }
 
